@@ -1141,7 +1141,7 @@ function analyze(img, mode = 'natural') {
     const dark = ev > 0.6;
     Object.assign(out, {
       con: con + 16, hi: Math.min(hi, -15), sh: Math.min(sh, 6), bl: Math.round(Math.min(bl, 0) - 10),
-      exp: Math.round((ev - 0.15)*20)/20, temp: Math.max(Math.round(temp) + 6, 5), vib: 30, sat: 8, cla: dark ? 6 : 15, sharp: dark ? 8 : 15,
+      exp: Math.round((ev - 0.15)*20)/20, temp: Math.round(temp) + 3, vib: 26, sat: 0, cla: dark ? 6 : 15, sharp: dark ? 8 : 15,
       dehaze: 6, vig: -20, noise: dark ? 18 : 0,
     });
     // revisión final: topes para que nunca se pase (negros empastados, sombras grises, blancos apagados)
@@ -1165,14 +1165,15 @@ function luminanceAt(img) {
   return (bx, by, bw, bh) => {
     const x0 = Math.max(0, Math.floor(bx*w)), x1 = Math.min(w, Math.ceil((bx + bw)*w));
     const y0 = Math.max(0, Math.floor(by*h)), y1 = Math.min(h, Math.ceil((by + bh)*h));
-    let sum = 0, n = 0;
+    // también qué tan cálida es la zona (rojo frente a azul): la piel amarilla/naranja da alto
+    let sum = 0, sr = 0, sb = 0, n = 0;
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-      const i = (y*w + x)*4; sum += (0.2126*px[i] + 0.7152*px[i+1] + 0.0722*px[i+2]) / 255; n++;
+      const i = (y*w + x)*4; sum += (0.2126*px[i] + 0.7152*px[i+1] + 0.0722*px[i+2]) / 255; sr += px[i]; sb += px[i+2]; n++;
     }
-    return n ? sum / n : 0.5;
+    return n ? { l: sum / n, warm: (sr - sb) / Math.max(1, sr + sb) } : { l: 0.5, warm: 0.25 };
   };
 }
-function wowMasks(img, faces, ev) {
+function wowMasks(img, faces, ev, temp) {
   const all = (faces || []).filter((f) => f.w >= 0.03);
   if (!all.length) return [];
   // principales: las caras grandes (al menos la mitad del ancho de la más grande), hasta 3
@@ -1185,13 +1186,17 @@ function wowMasks(img, faces, ev) {
   let ux0 = 1, uy0 = 1, ux1 = 0, uy1 = 0;
   for (const f of main) {
     // cuánta luz tendrá la cara con el ajuste general; se lleva a un punto luminoso sin quemarla
-    const face = srgb(Math.min(1, lin(lum(f.x + f.w*0.3, f.y + f.h*0.3, f.w*0.4, f.h*0.45)) * Math.pow(2, ev)));
+    const z = lum(f.x + f.w*0.3, f.y + f.h*0.3, f.w*0.4, f.h*0.45);
+    const face = srgb(Math.min(1, lin(z.l) * Math.pow(2, ev)));
+    // piel natural: si la cara ya es cálida (luz de salón) o el ajuste general la entibia, se enfría solo la persona
+    // (siempre un poco: al darle luz a la piel también sube su color y tira a amarillo)
+    const cool = -Math.round(Math.min(18, 6 + Math.max(0, (z.warm - 0.18) * 100) + Math.max(0, temp) * 0.8));
     const exp = Math.max(-0.4, Math.min(0.3, Math.log2(lin(0.55) / Math.max(lin(face), 1e-3)) * 0.7 + 0.1));
     // la zona cubre la cara y el torso: la persona entera queda "con un foco"
     const cx = f.x + f.w/2, cy = Math.min(0.95, f.y + f.h*1.4);
     const rx = Math.min(0.5, f.w*1.7), ry = Math.min(0.6, f.h*3.2);
     masks.push({ kind: 'radial', x: cx, y: cy, w: rx, h: ry, rotation: 0, feather: .7, lockCircle: false, auto: WOW_TAG,
-      tone: { exp: Math.round(exp*20)/20, vib: 6, cla: 4 } });
+      tone: { exp: Math.round(exp*20)/20, temp: cool, sat: -12, cla: 4 } });
     ux0 = Math.min(ux0, cx - rx); ux1 = Math.max(ux1, cx + rx); uy0 = Math.min(uy0, cy - ry); uy1 = Math.max(uy1, cy + ry);
   }
   // fondo: todo lo que queda fuera de las personas baja un poco de luz (los principales se despegan).
@@ -1215,7 +1220,7 @@ async function wowFor(p, img, s) {
   const a = analyze(img, 'wow');
   let masks = [];
   if (plainGeometry(s)) {
-    try { masks = wowMasks(img, await facesOf(p), a.exp); } catch (e) { console.warn('WOW sin caras', e); }
+    try { masks = wowMasks(img, await facesOf(p), a.exp, a.temp); } catch (e) { console.warn('WOW sin caras', e); }
   }
   const own = (s.masks || []).filter((m) => m.auto !== WOW_TAG);
   return { a, masks: [...own, ...masks].slice(0, 8) };
