@@ -115,7 +115,9 @@ const state = {
   clip: null, cropMode: false, before: false,
   dir: null, presets: [], previews: new Map(), loadToken: 0,
   zoom: 1, panX: 0, panY: 0, redo: [], maskMode: false, selectedMask: -1, redEyeMode: false,
+  showEyes: true,
 };
+try { state.showEyes = localStorage.getItem(preferenceKey('revelado-ver-ojos')) !== '0'; } catch { /* sin almacenamiento */ }
 
 const engine = new Engine($('view'));
 let previewBitmap = null;
@@ -484,8 +486,11 @@ function refreshStrip() {
     el.classList.toggle('cur', i === state.cur);
     el.classList.toggle('sel', state.sel.has(i));
     el.classList.toggle('edited', isEdited(p.s));
-    el.classList.toggle('eyes-closed', openCount(p) > 0);
+    el.classList.toggle('eyes-closed', state.showEyes && openCount(p) > 0);
   }
+  // el botón para ocultar/mostrar las marcas aparece solo si hay alguna foto marcada
+  $('btn-eyes-toggle').hidden = !state.photos.some((p) => openCount(p) > 0);
+  $('btn-eyes-toggle').textContent = state.showEyes ? 'Ocultar marcas' : 'Mostrar marcas';
   const n = state.sel.size;
   $('strip-count').textContent = `${state.photos.length} fotos · ${n} seleccionada${n === 1 ? '' : 's'}`;
   $('sel-info').textContent = n > 1 ? `${n} fotos seleccionadas.` : 'Seleccioná varias en la tira de abajo (Ctrl o Shift + clic).';
@@ -1810,7 +1815,7 @@ async function findClosedEyes() {
   const pending = (list) => list.filter((p) => p.eyes?.v !== EYES_VERSION);
   const showResult = () => {
     const closed = state.photos.filter((p) => openCount(p) > 0);
-    state.showEyes = true;
+    setShowEyes(true);
     if (closed.length) { state.sel = new Set(closed.map((p) => p.i)); state.anchor = closed[0].i; }
     refreshStrip(); draw();
     toast(closed.length ? `${closed.length} foto${closed.length === 1 ? '' : 's'} con alguien de ojos cerrados o entrecerrados: quedaron seleccionadas y marcadas con 👁 en la tira.` : 'No encontré ojos cerrados en las fotos revisadas.', 6000);
@@ -1860,6 +1865,15 @@ async function findClosedEyes() {
   };
 }
 $('btn-eyes').addEventListener('click', findClosedEyes);
+// Las marcas rojas se pueden ocultar sin perder lo encontrado; se recuerda la elección.
+function setShowEyes(on) {
+  state.showEyes = on;
+  try { localStorage.setItem(preferenceKey('revelado-ver-ojos'), on ? '1' : '0'); } catch { /* nada */ }
+}
+$('btn-eyes-toggle').addEventListener('click', () => {
+  setShowEyes(!state.showEyes); refreshStrip(); draw();
+  toast(state.showEyes ? 'Marcas de ojos cerrados visibles' : 'Marcas ocultas. Las podés volver a mostrar cuando quieras.');
+});
 $('btn-eyes-clear').addEventListener('click', () => { change((s) => { s.eyePatches = []; }); refreshStrip(); toast('Arreglo de ojos quitado'); });
 
 // ---------------------------------------------------------------- botones y teclado
