@@ -24,6 +24,22 @@ async function init() {
   return ready;
 }
 
+/** Solo dónde hay caras (para el Auto WOW): más sensible, también caras de perfil. Devuelve [{ x, y, w, h (0..1) }]. */
+export async function detectFaces(file) {
+  if (!faceapi) {
+    faceapi = await import('./vendor/face/face-api.esm.js');
+    try { await faceapi.tf.setBackend('webgl'); } catch { await faceapi.tf.setBackend('cpu'); }
+    await faceapi.tf.ready();
+  }
+  if (!faceapi.nets.ssdMobilenetv1.isLoaded) await faceapi.nets.ssdMobilenetv1.loadFromUri('models/face');
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const det = document.createElement('canvas');
+  const k = Math.min(1, 1280 / Math.max(bmp.width, bmp.height)); det.width = Math.round(bmp.width * k); det.height = Math.round(bmp.height * k);
+  det.getContext('2d').drawImage(bmp, 0, 0, det.width, det.height); bmp.close();
+  const found = await faceapi.detectAllFaces(det, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.25, maxResults: 40 }));
+  return found.map((f) => ({ x: f.box.x / det.width, y: f.box.y / det.height, w: f.box.width / det.width, h: f.box.height / det.height }));
+}
+
 const CROP = 384;
 /** Analiza una foto. Devuelve { v, w, h, faces: [{ x, y, w, h (0..1), blinkL, blinkR, eyes: [[x,y],[x,y]] }] } */
 export async function analyzeEyes(file) {
