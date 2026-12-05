@@ -209,9 +209,14 @@
           <input type="range" id="wm-size" min="8" max="80" step="1"></div>
         <div class="sl"><div class="sl-head"><label for="wm-opacity">Intensidad</label><output id="wm-opacity-out"></output></div>
           <input type="range" id="wm-opacity" min="10" max="100" step="1"></div>
-        <label class="lbl" for="wm-pos">Posición en todas las fotos</label>
+        <p class="muted wm-note">Tamaño, intensidad y lugar cambian solo en la foto que estás viendo.</p>
+        <div class="row gap wrap">
+          <button class="btn small ghost" id="btn-wm-all" title="Usa este tamaño e intensidad en todas las fotos">Usar en todas las fotos</button>
+          <button class="btn small ghost" id="btn-wm-reset" hidden>Volver a lo general</button>
+        </div>
+        <label class="lbl" for="wm-pos">Posición inicial de todas las fotos</label>
         <select id="wm-pos"></select>
-        <p class="muted">En una foto puntual, arrastrá la marca para ubicarla donde quede mejor. Doble clic sobre la marca: vuelve a la posición de todas.</p>
+        <p class="muted">Arrastrá la marca sobre la foto para ubicarla donde quede mejor. Doble clic sobre la marca: vuelve a la posición inicial.</p>
         <label class="check"><input type="checkbox" id="chk-wm-guide"> Mostrar el recorte de Instagram (4:5)</label>
         <div class="row gap wrap wm-actions">
           <button class="btn small ghost" id="btn-wm-change">Cambiar marca</button>

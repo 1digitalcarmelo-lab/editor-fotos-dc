@@ -70,11 +70,14 @@ export async function clearWatermark() {
 }
 
 // Rectángulo de la marca dentro de una foto de W×H (en las mismas unidades que W y H).
-// over = posición propia de esa foto: centro de la marca en fracciones del ancho/alto, o null.
+// over = ajustes propios de esa foto, o null: { x, y } centro de la marca en fracciones del
+// ancho/alto, { size } y { opacity }. Lo que no tenga la foto sale de la configuración general.
+export function markSize(over) { return over && Number.isFinite(over.size) ? over.size : WM.cfg.size; }
+export function markOpacity(over) { return over && Number.isFinite(over.opacity) ? over.opacity : WM.cfg.opacity; }
 export function markRect(W, H, over) {
   const img = WM.img; if (!img) return null;
   const short = Math.min(W, H);
-  let w = short * WM.cfg.size / 100, h = w * img.height / img.width;
+  let w = short * markSize(over) / 100, h = w * img.height / img.width;
   if (w > W * .96) { w = W * .96; h = w * img.height / img.width; }
   if (h > H * .96) { h = H * .96; w = h * img.width / img.height; }
   const m = short * .035;
@@ -92,7 +95,7 @@ export function markRect(W, H, over) {
 export function drawMark(ctx, W, H, over) {
   const r = markRect(W, H, over); if (!r) return;
   ctx.save();
-  ctx.globalAlpha = WM.cfg.opacity / 100;
+  ctx.globalAlpha = markOpacity(over) / 100;
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(WM.img, r.x, r.y, r.w, r.h);
   ctx.restore();
