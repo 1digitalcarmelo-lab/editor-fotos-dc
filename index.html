@@ -57,6 +57,7 @@
       <div class="loading" id="loading" hidden><span></span></div>
       <div class="mask-overlay" id="mask-overlay" aria-hidden="true"></div>
       <div class="eyes-overlay" id="eyes-overlay" aria-hidden="true"></div>
+      <div class="wm-overlay" id="wm-overlay"></div>
     </div>
     <div class="empty" id="empty">
       <div class="empty-card">
@@ -191,6 +192,35 @@
       <p class="muted">Activá Ojos rojos y hacé clic sobre cada pupila afectada en la foto.</p>
     </div>
 
+    <div class="block wm-block" id="wm-block">
+      <h3>Para redes · marca de agua</h3>
+      <div class="row gap wrap">
+        <button class="btn small" id="btn-fav" title="Marcar o desmarcar esta foto para redes (F)">☆ Para redes</button>
+        <span class="muted small-note" id="fav-count"></span>
+      </div>
+      <div id="wm-empty">
+        <p class="muted">Cargá tu marca de agua: un PNG con fondo transparente (tu logo o tu @). Queda guardada solo en tu cuenta, nadie más la ve ni la puede usar.</p>
+        <button class="btn small gold" id="btn-wm-load">Cargar mi marca (PNG)</button>
+      </div>
+      <div id="wm-ready" hidden>
+        <div class="wm-preview"><img id="wm-thumb" alt="Tu marca de agua"></div>
+        <label class="check"><input type="checkbox" id="chk-wm-show"> Ver la marca sobre la foto</label>
+        <div class="sl"><div class="sl-head"><label for="wm-size">Tamaño</label><output id="wm-size-out"></output></div>
+          <input type="range" id="wm-size" min="8" max="80" step="1"></div>
+        <div class="sl"><div class="sl-head"><label for="wm-opacity">Intensidad</label><output id="wm-opacity-out"></output></div>
+          <input type="range" id="wm-opacity" min="10" max="100" step="1"></div>
+        <label class="lbl" for="wm-pos">Posición en todas las fotos</label>
+        <select id="wm-pos"></select>
+        <p class="muted">En una foto puntual, arrastrá la marca para ubicarla donde quede mejor. Doble clic sobre la marca: vuelve a la posición de todas.</p>
+        <label class="check"><input type="checkbox" id="chk-wm-guide"> Mostrar el recorte de Instagram (4:5)</label>
+        <div class="row gap wrap wm-actions">
+          <button class="btn small ghost" id="btn-wm-change">Cambiar marca</button>
+          <button class="btn small danger-ghost" id="btn-wm-remove">Quitar marca</button>
+        </div>
+      </div>
+      <input type="file" id="wm-input" accept="image/png,image/webp" hidden>
+    </div>
+
     <div class="block sync">
       <h3>Aplicar a otras fotos</h3>
       <p class="muted" id="sel-info">Seleccioná varias en la tira de abajo (Ctrl o Shift + clic).</p>
@@ -214,6 +244,7 @@
     <button class="link" id="btn-sel-all">Seleccionar todas</button>
     <button class="link" id="btn-sel-none">Solo esta</button>
     <button class="link" id="btn-sel-edited">Las editadas</button>
+    <button class="link" id="btn-sel-fav" title="Selecciona las fotos marcadas para redes">★ Las de redes</button>
     <button class="link eyes-link" id="btn-eyes" title="Busca caras con los ojos cerrados (todo se procesa en tu compu)">👁 Ojos cerrados</button>
     <button class="link" id="btn-eyes-toggle" hidden title="Oculta o muestra las marcas rojas de ojos cerrados (no borra lo encontrado)">Ocultar marcas</button>
   </div>
