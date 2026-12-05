@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revelado DC · Editor de fotos por lote</title>
+<meta name="description" content="Editá cientos de fotos de un evento en el navegador: luces, sombras, color, presets y exportación por lote. Las fotos no se suben a ningún lado.">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/branding/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/branding/favicon-64.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d1120">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/branding/apple-touch-icon.png">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/access.css">
+<link rel="canonical" href="https://editor-dc.digitalcarmelo.com/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Revelado DC · Digital Carmelo">
+<meta property="og:description" content="Edita tus fotos por lote. Tus originales permanecen en tu dispositivo.">
+<meta property="og:url" content="https://editor-dc.digitalcarmelo.com/">
+<meta property="og:image" content="https://editor-dc.digitalcarmelo.com/assets/branding/icon-512.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta name="twitter:card" content="summary">
+</head>
+<body class="dc-auth-pending">
+<div id="dc-auth-root"><p class="dc-initial-loading" role="status">Preparando tu acceso…</p></div>
+<div id="dc-license-root" hidden></div>
+<div id="app">
+<header class="top">
+  <div class="brand"><img class="brand-logo" src="assets/branding/logo-principal.png" alt="Digital Carmelo" width="52" height="52"><div><b>Revelado DC</b><small>Editor de fotos por lote</small></div></div>
+  <div class="top-actions">
+    <button class="btn ghost" id="btn-install" data-install hidden title="Instalarlo en la compu, con ícono propio">⊕ Instalar</button>
+    <button class="btn ghost" id="btn-backup" title="Copia de seguridad de tus ediciones">💾 Copia de ajustes</button>
+    <button class="btn" id="btn-resume" hidden title="Vuelve a abrir la última carpeta con tus fotos, el orden y las ediciones">↺ Continuar última sesión</button>
+    <button class="btn" id="btn-folder">📁 Abrir carpeta</button>
+    <button class="btn ghost" id="btn-files">Elegir fotos</button>
+    <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" multiple hidden>
+    <button class="btn gold" id="btn-export" disabled>⇩ Exportar</button>
+  </div>
+</header>
+
+<main class="work">
+  <section class="stage" id="stage">
+    <div class="viewport" id="viewport">
+      <canvas id="view"></canvas>
+      <div class="crop-layer" id="crop-layer" hidden>
+        <div class="crop-box" id="crop-box">
+          <i class="grid"></i>
+          <span class="h nw" data-h="nw"></span><span class="h ne" data-h="ne"></span>
+          <span class="h sw" data-h="sw"></span><span class="h se" data-h="se"></span>
+          <span class="ed ed-n" data-h="n"></span><span class="ed ed-s" data-h="s"></span>
+          <span class="ed ed-w" data-h="w"></span><span class="ed ed-e" data-h="e"></span>
+          <span class="mv" data-h="move" title="Mover el marco de recorte">✥</span>
+        </div>
+      </div>
+      <div class="badge-before" id="badge-before" hidden>ANTES</div>
+      <div class="loading" id="loading" hidden><span></span></div>
+      <div class="mask-overlay" id="mask-overlay" aria-hidden="true"></div>
+      <div class="eyes-overlay" id="eyes-overlay" aria-hidden="true"></div>
+      <div class="wm-overlay" id="wm-overlay"></div>
+    </div>
+    <div class="empty" id="empty">
+      <div class="empty-card">
+        <img class="hero-logo" src="assets/branding/logo-principal.png" alt="Digital Carmelo" width="150" height="150">
+        <h1>Revelá tus fotos de un evento, todas juntas</h1>
+        <p>Abrí la carpeta con las fotos (JPG). Se editan acá en tu compu: <b>no se suben a ningún lado</b>.</p>
+        <div class="empty-actions">
+          <button class="btn gold" id="btn-resume-2" hidden>↺ Continuar última sesión</button>
+          <button class="btn gold" id="btn-folder-2">📁 Abrir carpeta</button>
+          <button class="btn ghost" id="btn-files-2">Elegir fotos</button>
+        </div>
+        <p class="resume-info" id="resume-info" hidden></p>
+        <p class="muted">Con "Abrir carpeta" elegís la carpeta entera: en esa ventana solo se ven carpetas, no las fotos (es normal). También podés arrastrar las fotos acá.</p>
+      </div>
+    </div>
+    <div class="stage-bar" id="stage-bar" hidden>
+      <button class="icon" id="btn-prev" title="Anterior (←)">‹</button>
+      <span class="name" id="photo-name"></span>
+      <button class="icon" id="btn-next" title="Siguiente (→)">›</button>
+      <span class="sep"></span>
+      <button class="btn small ghost" id="btn-zoom-out" title="Alejar">−</button>
+      <span class="zoom-label" id="zoom-label">100%</span>
+      <button class="btn small ghost" id="btn-zoom-in" title="Acercar">＋</button>
+      <button class="btn small ghost" id="btn-zoom-fit" title="Ajustar a pantalla">Ajustar</button>
+      <button class="btn small ghost" id="btn-duplicate" title="Crear una copia de esta foto en la sesión">Duplicar</button>
+      <button class="btn small ghost" id="btn-remove-photo" title="Quitar esta foto de la sesión">Quitar</button>
+      <button class="btn small ghost" id="btn-guides" title="Mostrar guías de alineación">Guías</button>
+      <button class="btn small" id="btn-before" title="Mantené apretado o tocá \ para comparar">Antes / Después</button>
+    </div>
+  </section>
+
+  <aside class="panel" id="panel" hidden>
+    <div class="block">
+      <canvas id="histo" width="300" height="90"></canvas>
+      <div class="row gap wrap">
+        <button class="btn small" id="btn-auto" title="Ajuste automático de luces">✨ Auto</button>
+        <select id="auto-mode" class="mini-select" title="Estilo del Auto">
+          <option value="natural">Natural</option><option value="vivo">Vivo</option><option value="suave">Suave</option><option value="wow">WOW</option>
+        </select>
+        <button class="btn small ghost" id="btn-reset" title="Volver a la foto original">Restablecer</button>
+        <button class="btn small ghost" id="btn-undo" title="Deshacer (Ctrl+Z)">↶</button>
+        <button class="btn small ghost" id="btn-redo" title="Rehacer (Ctrl+Shift+Z)">↷</button>
+      </div>
+    </div>
+
+    <div class="block">
+      <label class="lbl">Preset</label>
+      <div class="row gap">
+        <select id="preset-select"><option value="">Sin preset</option></select>
+      </div>
+      <div class="row gap wrap preset-actions">
+        <button class="btn small ghost" id="btn-save-preset" title="Guardar los ajustes de esta foto como preset">＋ Guardar preset</button>
+        <button class="btn small ghost" id="btn-preset-mix" disabled>＋ Combinar</button>
+      </div>
+      <div id="preset-history" class="preset-history"></div>
+      <button class="link" id="btn-del-preset" hidden>Borrar este preset</button>
+    </div>
+
+    <div class="block">
+      <h3>Luz</h3>
+      <div id="sl-luz"></div>
+    </div>
+    <div class="block">
+      <h3>Color</h3>
+      <div id="sl-color"></div>
+      <label class="check"><input type="checkbox" id="chk-bw"> Blanco y negro</label>
+    </div>
+    <div class="block">
+      <h3>Presencia</h3>
+      <div id="sl-pres"></div>
+      <div id="sl-extra"></div>
+    </div>
+
+    <div class="block">
+      <h3>Virado y mate</h3>
+      <div id="sl-fx"></div>
+    </div>
+
+    <div class="block">
+      <h3>Edición local</h3>
+      <p class="muted">Máscaras no destructivas para iluminar, oscurecer, colorear o suavizar zonas puntuales.</p>
+      <div class="row gap wrap">
+        <button class="btn small" id="btn-mask-radial">＋ Radial</button>
+        <button class="btn small ghost" id="btn-mask-linear">＋ Lineal</button>
+        <button class="btn small ghost" id="btn-mask-delete" disabled>Eliminar</button>
+        <button class="btn small gold" id="btn-mask-done" hidden title="Terminar de editar la máscara (Esc)">✓ Listo</button>
+      </div>
+      <div id="mask-list" class="mask-list"></div>
+      <div id="mask-sliders"></div>
+    </div>
+
+    <div class="block">
+      <h3>Recorte y enderezado</h3>
+      <div class="row gap">
+        <button class="btn small ghost" id="btn-rot-l" title="Girar a la izquierda">↺ 90°</button>
+        <button class="btn small ghost" id="btn-rot-r" title="Girar a la derecha">↻ 90°</button>
+        <button class="btn small" id="btn-crop" title="Recortar y reencuadrar (R)">✂ Recortar</button>
+        <button class="btn small ghost" id="btn-frame-reset" title="Centra la foto y quita la ampliación (también: doble clic en la foto)">↺ Encuadre</button>
+      </div>
+      <div id="sl-crop"></div>
+      <div class="row gap">
+        <select id="aspect-select" title="Proporción del recorte">
+          <option value="orig">Tamaño original</option>
+          <option value="libre">Proporción libre</option>
+          <option value="1:1">1:1 · cuadrada</option>
+          <option value="3:2">3:2</option>
+          <option value="2:3">2:3</option>
+          <option value="4:5">4:5 · Instagram</option>
+          <option value="5:4">5:4</option>
+          <option value="4:3">4:3</option>
+          <option value="16:9">16:9</option>
+          <option value="9:16">9:16 · historias</option>
+          <optgroup label="Copias (se acomoda a la orientación)">
+            <option value="p10x15">10×15</option>
+            <option value="p13x18">13×18</option>
+            <option value="p15x21">15×21</option>
+            <option value="p20x25">20×25</option>
+          </optgroup>
+        </select>
+        <button class="btn small ghost" id="btn-aspect-flip" title="Vertical / horizontal">⇄</button>
+      </div>
+    </div>
+
+    <div class="block">
+      <h3>Correcciones ópticas</h3>
+      <div id="sl-optics"></div>
+      <div class="row gap wrap">
+        <button class="btn small" id="btn-red-eye">◉ Ojos rojos</button>
+        <button class="btn small ghost" id="btn-red-eye-clear">Limpiar puntos</button>
+        <button class="btn small ghost" id="btn-eyes-clear" hidden>Quitar arreglo de ojos</button>
+      </div>
+      <p class="muted">Activá Ojos rojos y hacé clic sobre cada pupila afectada en la foto.</p>
+    </div>
+
+    <div class="block wm-block" id="wm-block">
+      <h3>Para redes · marca de agua</h3>
+      <div class="row gap wrap">
+        <button class="btn small" id="btn-fav" title="Marcar o desmarcar esta foto para redes (F)">☆ Para redes</button>
+        <span class="muted small-note" id="fav-count"></span>
+      </div>
+      <div id="wm-empty">
+        <p class="muted">Cargá tu marca de agua: un PNG con fondo transparente (tu logo o tu @). Queda guardada solo en tu cuenta, nadie más la ve ni la puede usar.</p>
+        <button class="btn small gold" id="btn-wm-load">Cargar mi marca (PNG)</button>
+      </div>
+      <div id="wm-ready" hidden>
+        <div class="wm-preview"><img id="wm-thumb" alt="Tu marca de agua"></div>
+        <label class="check"><input type="checkbox" id="chk-wm-show"> Ver la marca sobre la foto</label>
+        <div class="sl"><div class="sl-head"><label for="wm-size">Tamaño</label><output id="wm-size-out"></output></div>
+          <input type="range" id="wm-size" min="8" max="80" step="1"></div>
+        <div class="sl"><div class="sl-head"><label for="wm-opacity">Intensidad</label><output id="wm-opacity-out"></output></div>
+          <input type="range" id="wm-opacity" min="10" max="100" step="1"></div>
+        <label class="lbl" for="wm-pos">Posición en todas las fotos</label>
+        <select id="wm-pos"></select>
+        <p class="muted">En una foto puntual, arrastrá la marca para ubicarla donde quede mejor. Doble clic sobre la marca: vuelve a la posición de todas.</p>
+        <label class="check"><input type="checkbox" id="chk-wm-guide"> Mostrar el recorte de Instagram (4:5)</label>
+        <div class="row gap wrap wm-actions">
+          <button class="btn small ghost" id="btn-wm-change">Cambiar marca</button>
+          <button class="btn small danger-ghost" id="btn-wm-remove">Quitar marca</button>
+        </div>
+      </div>
+      <input type="file" id="wm-input" accept="image/png,image/webp" hidden>
+    </div>
+
+    <div class="block sync">
+      <h3>Aplicar a otras fotos</h3>
+      <p class="muted" id="sel-info">Seleccioná varias en la tira de abajo (Ctrl o Shift + clic).</p>
+      <div class="row gap wrap">
+        <button class="btn small" id="btn-copy" title="Copiar ajustes (Ctrl+C)">Copiar ajustes</button>
+        <button class="btn small" id="btn-paste" title="Pegar en las seleccionadas (Ctrl+V)" disabled>Pegar</button>
+        <button class="btn small gold" id="btn-sync" title="Aplicar los ajustes de esta foto a todas las seleccionadas" disabled>Sincronizar</button>
+        <button class="btn small danger-ghost" id="btn-clear-adj" title="Quitar los ajustes (lo mismo que pega Pegar) de esta foto o de las seleccionadas. Se puede deshacer.">Quitar ajustes</button>
+      </div>
+      <label class="check"><input type="checkbox" id="chk-sync-masks" checked> Incluir máscaras (radial y lineal)</label>
+      <label class="check"><input type="checkbox" id="chk-sync-crop"> Incluir recorte y giro</label>
+      <button class="btn small gold full" id="btn-auto-batch" title="Corrige luz y balance de blancos de cada foto seleccionada y le suma el estilo de esta">✨ Auto a las seleccionadas</button>
+      <p class="muted">Cada foto se corrige según su propia luz, con el estilo (contraste, color, claridad) de la foto que estás viendo.</p>
+    </div>
+  </aside>
+</main>
+
+<footer class="strip" id="strip" hidden>
+  <div class="strip-bar">
+    <span id="strip-count"></span>
+    <button class="link" id="btn-sel-all">Seleccionar todas</button>
+    <button class="link" id="btn-sel-none">Solo esta</button>
+    <button class="link" id="btn-sel-edited">Las editadas</button>
+    <button class="link" id="btn-sel-fav" title="Selecciona las fotos marcadas para redes">★ Las de redes</button>
+    <button class="link eyes-link" id="btn-eyes" title="Busca caras con los ojos cerrados (todo se procesa en tu compu)">👁 Ojos cerrados</button>
+    <button class="link" id="btn-eyes-toggle" hidden title="Oculta o muestra las marcas rojas de ojos cerrados (no borra lo encontrado)">Ocultar marcas</button>
+  </div>
+  <div class="thumbs" id="thumbs"></div>
+</footer>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" id="modal-card"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+</div>
+<noscript>Activa JavaScript para ingresar a Revelado DC.</noscript>
+<script type="module" src="js/bootstrap.js"></script>
+</body>
+</html>
+

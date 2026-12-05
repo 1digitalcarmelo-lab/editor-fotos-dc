@@ -209,3 +209,23 @@ input[type=text] { width: 100%; background: #0b0f1c; color: var(--ink); border: 
 .fix-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
 .fix-preview b { font-size: 12px; color: var(--gold-soft); display: block; margin-bottom: 4px; }
 .fix-preview canvas { border-radius: 8px; display: block; }
+
+/* Para redes · marca de agua */
+.wm-block .small-note { font-size: 12px; }
+.wm-block #wm-empty p, .wm-block #wm-ready p { margin: 8px 0; }
+.wm-preview { margin: 10px 0 2px; padding: 10px; border-radius: 8px; border: 1px solid var(--line);
+  background: repeating-conic-gradient(#2a3150 0% 25%, #1a2038 0% 50%) 0 0 / 14px 14px; display: grid; place-items: center; }
+.wm-preview img { max-width: 100%; max-height: 54px; display: block; }
+.wm-actions { margin-top: 10px; }
+#btn-fav.on { background: var(--gold); color: #141a2e; border-color: var(--gold); }
+.wm-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+.wm-frame { position: absolute; overflow: hidden; }
+.wm-guide { position: absolute; box-shadow: 0 0 0 9999px rgba(4, 6, 14, .55); outline: 2px dashed rgba(243, 217, 160, .85); outline-offset: -2px; }
+.wm-guide.out { outline-color: #ff8a9b; }
+.wm-guide span { position: absolute; left: 6px; top: 6px; font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--gold-soft); background: rgba(0,0,0,.6); padding: 2px 7px; border-radius: 99px; }
+.wm-guide.out span { color: #ff8a9b; }
+.wm-mark { position: absolute; pointer-events: auto; touch-action: none; cursor: grab; user-select: none; -webkit-user-drag: none; outline: 1px dashed transparent; outline-offset: 3px; }
+.wm-mark:hover, .wm-mark.drag { outline-color: rgba(243, 217, 160, .9); }
+.wm-mark.drag { cursor: grabbing; }
+.th.fav::before { content: "★"; position: absolute; right: 4px; top: 2px; font-size: 14px; line-height: 1; color: var(--gold); text-shadow: 0 1px 3px #000, 0 0 2px #000; z-index: 1; }
+.modal-card .check.wm-export { margin-top: 2px; }
