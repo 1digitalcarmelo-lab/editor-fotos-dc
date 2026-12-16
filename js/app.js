@@ -1,6 +1,7 @@
 // Revelado DC · editor de fotos por lote que corre en el navegador.
 import { Engine, DEFAULTS, freshSettings, frameSize, outSize, fitPan, fitPanGrow, ensurePan } from './engine.js';
 import { readExif, withExif, orientationCss } from './exif.js';
+import { FILMARTE_MODES, isFilmarte, filmarteTone, filmartePeople } from './filmarte.js';
 import * as store from './store.js';
 import { preferenceKey, requireLicense } from './session.js';
 import { EYES_VERSION, faceState, closedCount, applyEyePatches } from './eyes.js';
@@ -1143,6 +1144,7 @@ function analyze(img, mode = 'natural') {
     exp: Math.round(ev*20)/20, con, hi, sh, wh: Math.round(wh), bl: Math.round(bl),
     temp: Math.round(temp), tint: Math.round(tint), vib: 8, sat: 0,
   };
+  if (isFilmarte(mode)) return filmarteTone(out, { med, clipped }, mode);
   // Variantes: Vivo (más color y contraste) y Suave (más luz en sombras, menos contraste)
   if (mode === 'vivo') Object.assign(out, { con: con + 10, vib: 20, sat: 5, bl: Math.round(Math.min(bl, 0) - 6), cla: 8 });
   if (mode === 'suave') Object.assign(out, { con: Math.max(0, con - 9), hi: hi - 8, sh: sh + 8, vib: 5, bl: Math.round(Math.max(bl, -8) + 4), cla: -5 });
@@ -1231,7 +1233,18 @@ async function wowFor(p, img, s) {
   const own = (s.masks || []).filter((m) => m.auto !== WOW_TAG);
   return { a, masks: [...own, ...masks].slice(0, 8) };
 }
-const AUTO_MODES = { natural: 'Natural', vivo: 'Vivo', suave: 'Suave', wow: 'WOW' };
+// Los modos Filmarte analizan cada original, sin cambiar encuadre ni aplicar retoques generativos.
+async function filmarteFor(p, img, s, mode) {
+  const a = analyze(img, mode);
+  let faces = [];
+  const geo = plainGeometry(s) && !s.pan?.x && !s.pan?.y && !s.fisheye && !s.distortion && (!s.aspect || s.aspect === 'orig');
+  const luminance = luminanceAt(img);
+  if (geo && mode !== 'filmarte_mesas') {
+    try { faces = await facesOf(p); } catch (e) { console.warn('Filmarte sin detección de personas', e); }
+  }
+  return filmartePeople(a, faces, luminance, mode, s.masks || []);
+}
+const AUTO_MODES = { natural: 'Natural', vivo: 'Vivo', suave: 'Suave', wow: 'WOW', ...FILMARTE_MODES };
 let autoMode = 'natural';
 try { autoMode = localStorage.getItem(preferenceKey('revelado-auto-mode')) || 'natural'; } catch { /* sin almacenamiento */ }
 if (!AUTO_MODES[autoMode]) autoMode = 'natural';
@@ -1239,6 +1252,22 @@ const STYLE_KEYS = ['con', 'vib', 'sat', 'cla', 'sharp', 'vig', 'bw'];
 
 async function autoTone() {
   const p = cur(); if (!p || !previewBitmap) return;
+  if (isFilmarte(autoMode)) {
+    if (state.loadedKey !== previewKey(p)) return toast('Esperá a que termine de cargar la foto.');
+    const mode = autoMode, btn = $('btn-auto'), batch = $('btn-auto-batch');
+    const originalSettings = JSON.stringify(p.s);
+    const wasDisabled = batch.disabled;
+    btn.disabled = batch.disabled = true; btn.textContent = '✨ Revelando…';
+    try {
+      const { a, masks } = await filmarteFor(p, previewBitmap, p.s, mode);
+      if (cur() !== p || JSON.stringify(p.s) !== originalSettings) return;
+      p.auto = a;
+      change(s => { Object.assign(s, a); s.masks = masks; s.preset = null; });
+      toast(AUTO_MODES[mode] + ' aplicado. Podés retocar luz, color y máscaras.');
+    } catch (e) { console.error(e); toast('No se pudo revelar esta foto. Intentá nuevamente.'); }
+    finally { btn.disabled = false; batch.disabled = wasDisabled; btn.textContent = '✨ Auto'; }
+    return;
+  }
   if (autoMode === 'wow') {
     const img = previewBitmap, btn = $('btn-auto'); btn.disabled = true; btn.textContent = '✨ Buscando personas…';
     try {
@@ -1263,6 +1292,34 @@ async function autoBatch() {
   const base = cur(); if (!base) return;
   const list = [...state.sel].map((i) => state.photos[i]);
   if (list.length < 2) return toast('Seleccioná varias fotos en la tira de abajo (o "Seleccionar todas").');
+  if (isFilmarte(autoMode)) {
+    const mode = autoMode, btn = $('btn-auto-batch'), single = $('btn-auto');
+    const wasDisabled = single.disabled;
+    btn.disabled = single.disabled = true;
+    let done = 0, failed = 0;
+    try {
+      for (const p of list) {
+        let img;
+        try {
+          btn.textContent = `Filmarte ${done + failed + 1} de ${list.length}…`;
+          img = await createImageBitmap(p.file, { imageOrientation: 'from-image', resizeWidth: 640, resizeQuality: 'medium' });
+          const originalSettings = JSON.stringify(p.s);
+          const { a, masks } = await filmarteFor(p, img, p.s, mode);
+          if (!state.photos.includes(p) || JSON.stringify(p.s) !== originalSettings) { failed++; continue; }
+          p.hist.push(structuredClone(p.s));
+          if (p.hist.length > 60) p.hist.shift();
+          p.auto = a; Object.assign(p.s, a); p.s.masks = masks; p.s.preset = null;
+          save(p); done++;
+        } catch (e) { console.error(p.name, e); failed++; }
+        finally { img?.close?.(); }
+      }
+    } finally {
+      btn.disabled = false; single.disabled = wasDisabled; btn.textContent = '✨ Auto a las seleccionadas';
+      syncSliders(); draw(); refreshStrip();
+    }
+    toast(`Filmarte: ${done} de ${list.length} fotos reveladas${failed ? ` · ${failed} no pudieron procesarse` : ''}`, 5000);
+    return;
+  }
   const style = pick(base.s, STYLE_KEYS);
   const plain = !style.con && !style.vib && !style.cla && !style.sat;
   const warm = base.s.temp - (base.auto?.temp ?? 0), green = base.s.tint - (base.auto?.tint ?? 0);

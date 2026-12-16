@@ -96,6 +96,12 @@
         <button class="btn small" id="btn-auto" title="Ajuste automático de luces">✨ Auto</button>
         <select id="auto-mode" class="mini-select" title="Estilo del Auto">
           <option value="natural">Natural</option><option value="vivo">Vivo</option><option value="suave">Suave</option><option value="wow">WOW</option>
+          <optgroup label="EDICIÓN FILMARTE">
+            <option value="filmarte">Filmarte · Cálido premium</option>
+            <option value="filmarte_vals">Filmarte · Vals boutique</option>
+            <option value="filmarte_fiesta">Filmarte · Baile y fiesta</option>
+            <option value="filmarte_mesas">Filmarte · Mesas y detalles</option>
+          </optgroup>
         </select>
         <button class="btn small ghost" id="btn-reset" title="Volver a la foto original">Restablecer</button>
         <button class="btn small ghost" id="btn-undo" title="Deshacer (Ctrl+Z)">↶</button>
@@ -237,7 +243,7 @@
       </div>
       <label class="check"><input type="checkbox" id="chk-sync-masks" checked> Incluir máscaras (radial y lineal)</label>
       <label class="check"><input type="checkbox" id="chk-sync-crop"> Incluir recorte y giro</label>
-      <button class="btn small gold full" id="btn-auto-batch" title="Corrige luz y balance de blancos de cada foto seleccionada y le suma el estilo de esta">✨ Auto a las seleccionadas</button>
+      <button class="btn small gold full" id="btn-auto-batch" title="Corrige cada foto seleccionada según su luz. Los modos Filmarte no copian la exposición de la foto actual.">✨ Auto a las seleccionadas</button>
       <p class="muted">Cada foto se corrige según su propia luz, con el estilo (contraste, color, claridad) de la foto que estás viendo.</p>
     </div>
   </aside>

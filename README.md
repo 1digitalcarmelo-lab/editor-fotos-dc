@@ -22,3 +22,7 @@ Todo el procesamiento sigue siendo local. La recuperación silenciosa de una car
 Sitio estático: no necesita build. En Netlify, dejar vacíos el comando de build y la carpeta de publicación.
 
 Digital Carmelo · Filmarte Audiovisuales
+
+## Edición Filmarte
+
+En el selector **Auto** están Cálido premium, Vals boutique, Baile y fiesta y Mesas y detalles. Elegí un modo y tocá Auto para una foto, o seleccioná varias en la tira y tocá **Auto a las seleccionadas**. Cada original se analiza por separado; los modos de personas usan detección local para ajustar la luz sin regenerar caras. Se conservan recorte, giro y máscaras manuales. Las máscaras automáticas previas se reemplazan. Los controles siguen siendo editables y la exportación conserva su flujo habitual (Original, JPG 92 como punto de partida). Los modos son aproximaciones de revelado, no una reproducción exacta de una edición manual.
