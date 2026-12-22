@@ -4,7 +4,7 @@ import { readExif, withExif, orientationCss } from './exif.js';
 import * as store from './store.js';
 import { preferenceKey, requireLicense } from './session.js';
 import { EYES_VERSION, faceState, closedCount, applyEyePatches } from './eyes.js';
-import { WM, POSITIONS, loadWatermark, saveCfg as saveWmCfg, setWatermarkFile, clearWatermark, markRect, drawMark, instagramRect } from './watermark.js';
+import { WM, POSITIONS, loadWatermark, saveCfg as saveWmCfg, setWatermarkFile, clearWatermark, markRect, markSize, markOpacity, drawMark, instagramRect } from './watermark.js';
 
 const $ = (id) => document.getElementById(id);
 const PREVIEW_MAX = 2560;
@@ -292,7 +292,7 @@ async function startSession(entries, { sidecar = {}, cur = 0, removed = [] } = {
     const saved = (await store.get('edit:' + p.key)) || (p.dup ? null : sidecar[portableKey(p)]);
     if (saved) p.s = Object.assign(freshSettings(), saved);
     const rd = await store.get('redes:' + p.key);
-    if (rd) { p.fav = !!rd.fav; p.wmPos = rd.pos && Number.isFinite(rd.pos.x) && Number.isFinite(rd.pos.y) ? rd.pos : null; }
+    if (rd) { p.fav = !!rd.fav; p.wm = cleanWm(rd.wm || rd.pos); }
   }));
   const c = Math.max(0, Math.min(state.photos.length - 1, cur | 0));
   state.sel = new Set([c]); state.anchor = c;
@@ -615,6 +615,7 @@ function drawNow() {
   renderMaskOverlay();
   renderEyesOverlay();
   renderWmOverlay();
+  if (wmPanelFor !== state.cur) { wmPanelFor = state.cur; syncWmPanel(); }
   $('zoom-label').textContent = `${Math.round(state.zoom * 100)}%`;
   $('badge-before').hidden = !state.before;
   if (state.cropMode) placeCrop();
@@ -1664,10 +1665,21 @@ for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) $('btn-before')
 // Cada foto puede quedar marcada "para redes" y tener la marca en su propia posición.
 // Se guarda aparte de los ajustes ("redes:<clave>") para no marcarla como editada ni copiarlo al sincronizar.
 const wmUI = { show: false, guide: false, drag: null };
+let wmPanelFor = -2;
 try { wmUI.show = localStorage.getItem(preferenceKey('revelado-wm-show')) === '1'; wmUI.guide = localStorage.getItem(preferenceKey('revelado-wm-guide')) === '1'; } catch { /* sin almacenamiento */ }
 function saveRedes(p) {
-  if (p.fav || p.wmPos) store.set('redes:' + p.key, { fav: !!p.fav, pos: p.wmPos || null });
+  p.wm = cleanWm(p.wm);
+  if (p.fav || p.wm) store.set('redes:' + p.key, { fav: !!p.fav, wm: p.wm });
   else store.del('redes:' + p.key);
+}
+// Ajustes propios de una foto: posición (x, y), tamaño y/o intensidad. null = usa los generales.
+function cleanWm(w) {
+  if (!w || typeof w !== 'object') return null;
+  const o = {};
+  if (Number.isFinite(w.x) && Number.isFinite(w.y)) { o.x = clampN(w.x, 0, 1); o.y = clampN(w.y, 0, 1); }
+  if (Number.isFinite(w.size)) o.size = clampN(w.size, 8, 80);
+  if (Number.isFinite(w.opacity)) o.opacity = clampN(w.opacity, 10, 100);
+  return Object.keys(o).length ? o : null;
 }
 function toggleFav() {
   const p = cur(); if (!p) return;
@@ -1684,7 +1696,7 @@ function renderWmOverlay() {
   frame.className = 'wm-frame';
   Object.assign(frame.style, { left: f.left + 'px', top: f.top + 'px', width: f.w + 'px', height: f.h + 'px' });
   host.appendChild(frame);
-  const r = WM.img && wmUI.show ? markRect(f.w, f.h, p.wmPos) : null;
+  const r = WM.img && wmUI.show ? markRect(f.w, f.h, p.wm) : null;
   if (wmUI.guide) {
     const g = instagramRect(f.w, f.h), el = document.createElement('div');
     const out = r && (r.x < g.x - 1 || r.y < g.y - 1 || r.x + r.w > g.x + g.w + 1 || r.y + r.h > g.y + g.h + 1);
@@ -1697,7 +1709,7 @@ function renderWmOverlay() {
     const img = document.createElement('img');
     img.className = 'wm-mark'; img.src = WM.url; img.alt = ''; img.draggable = false;
     img.title = 'Arrastrá para ubicarla en esta foto · doble clic: posición de todas';
-    Object.assign(img.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px', opacity: WM.cfg.opacity / 100 });
+    Object.assign(img.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px', opacity: markOpacity(p.wm) / 100 });
     if (wmUI.drag) img.classList.add('drag');
     frame.appendChild(img);
   }
@@ -1706,7 +1718,7 @@ $('wm-overlay').addEventListener('pointerdown', (e) => {
   if (!e.target.classList.contains('wm-mark') || e.button > 0) return;
   e.preventDefault(); e.stopPropagation();
   const p = cur(); if (!p) return;
-  const f = maskFrame(), r = markRect(f.w, f.h, p.wmPos);
+  const f = maskFrame(), r = markRect(f.w, f.h, p.wm);
   wmUI.drag = { id: e.pointerId, f, sx: e.clientX, sy: e.clientY, cx: r.x + r.w / 2, cy: r.y + r.h / 2, moved: false };
   e.target.classList.add('drag');
 });
@@ -1715,7 +1727,7 @@ window.addEventListener('pointermove', (e) => {
   e.preventDefault();
   const p = cur(); if (!p) return;
   d.moved = true;
-  p.wmPos = { x: clampN((d.cx + e.clientX - d.sx) / d.f.w, 0, 1), y: clampN((d.cy + e.clientY - d.sy) / d.f.h, 0, 1) };
+  p.wm = { ...(p.wm || {}), x: clampN((d.cx + e.clientX - d.sx) / d.f.w, 0, 1), y: clampN((d.cy + e.clientY - d.sy) / d.f.h, 0, 1) };
   renderWmOverlay();
 }, { passive: false });
 function endWmDrag(e) {
@@ -1724,9 +1736,9 @@ function endWmDrag(e) {
   const p = cur();
   if (p && d.moved) {
     // que quede guardada justo donde se ve (la marca nunca sale de la foto)
-    const r = markRect(d.f.w, d.f.h, p.wmPos);
-    p.wmPos = { x: (r.x + r.w / 2) / d.f.w, y: (r.y + r.h / 2) / d.f.h };
-    saveRedes(p);
+    const r = markRect(d.f.w, d.f.h, p.wm);
+    p.wm = { ...p.wm, x: (r.x + r.w / 2) / d.f.w, y: (r.y + r.h / 2) / d.f.h };
+    saveRedes(p); syncWmPanel();
   }
   renderWmOverlay();
 }
@@ -1734,17 +1746,19 @@ window.addEventListener('pointerup', endWmDrag);
 window.addEventListener('pointercancel', endWmDrag);
 $('wm-overlay').addEventListener('dblclick', (e) => {
   if (!e.target.classList.contains('wm-mark')) return;
-  const p = cur(); if (!p || !p.wmPos) return;
-  p.wmPos = null; saveRedes(p); renderWmOverlay();
-  toast('La marca volvió a la posición de todas las fotos', 2000);
+  const p = cur(); if (!p || !p.wm || !Number.isFinite(p.wm.x)) return;
+  delete p.wm.x; delete p.wm.y; saveRedes(p); renderWmOverlay(); syncWmPanel();
+  toast('La marca volvió a la posición general', 2000);
 });
 function syncWmPanel() {
   const has = !!WM.img;
   $('wm-empty').hidden = has; $('wm-ready').hidden = !has;
   if (has) $('wm-thumb').src = WM.url;
-  $('wm-size').value = WM.cfg.size; $('wm-size-out').textContent = WM.cfg.size + '%';
-  $('wm-opacity').value = WM.cfg.opacity; $('wm-opacity-out').textContent = WM.cfg.opacity + '%';
+  const p = cur(), w = p?.wm, sz = markSize(w), op = markOpacity(w);
+  $('wm-size').value = sz; $('wm-size-out').textContent = sz + '%';
+  $('wm-opacity').value = op; $('wm-opacity-out').textContent = op + '%';
   $('wm-pos').value = WM.cfg.pos;
+  $('btn-wm-reset').hidden = !w;
   $('chk-wm-show').checked = wmUI.show; $('chk-wm-guide').checked = wmUI.guide;
 }
 $('wm-pos').innerHTML = Object.entries(POSITIONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
@@ -1782,11 +1796,34 @@ $('chk-wm-guide').addEventListener('change', (e) => {
   try { localStorage.setItem(preferenceKey('revelado-wm-guide'), wmUI.guide ? '1' : '0'); } catch { /* nada */ }
   renderWmOverlay();
 });
-let wmCfgT = 0;
+let wmCfgT = 0, wmPhotoT = 0;
 const wmCfgChanged = () => { syncWmPanel(); renderWmOverlay(); clearTimeout(wmCfgT); wmCfgT = setTimeout(saveWmCfg, 300); };
-$('wm-size').addEventListener('input', (e) => { WM.cfg.size = +e.target.value; wmCfgChanged(); });
-$('wm-opacity').addEventListener('input', (e) => { WM.cfg.opacity = +e.target.value; wmCfgChanged(); });
+// Tamaño e intensidad se cambian solo en la foto que estás viendo.
+function setPhotoWm(key, v) {
+  const p = cur(); if (!p) return;
+  p.wm = { ...(p.wm || {}), [key]: v };
+  syncWmPanel(); renderWmOverlay();
+  clearTimeout(wmPhotoT); wmPhotoT = setTimeout(() => saveRedes(p), 300);
+}
+$('wm-size').addEventListener('input', (e) => setPhotoWm('size', +e.target.value));
+$('wm-opacity').addEventListener('input', (e) => setPhotoWm('opacity', +e.target.value));
 $('wm-pos').addEventListener('change', (e) => { WM.cfg.pos = e.target.value; wmCfgChanged(); });
+$('btn-wm-reset').addEventListener('click', () => {
+  const p = cur(); if (!p) return;
+  p.wm = null; saveRedes(p); syncWmPanel(); renderWmOverlay();
+  toast('Esta foto vuelve a usar la marca general', 1800);
+});
+$('btn-wm-all').addEventListener('click', () => {
+  const p = cur(); if (!p) return;
+  WM.cfg.size = markSize(p.wm); WM.cfg.opacity = markOpacity(p.wm); saveWmCfg();
+  // las demás fotos dejan su tamaño e intensidad propios; las posiciones que acomodaste a mano se respetan
+  for (const q of state.photos) {
+    if (!q.wm) continue;
+    delete q.wm.size; delete q.wm.opacity; saveRedes(q);
+  }
+  syncWmPanel(); renderWmOverlay();
+  toast(`Tamaño ${WM.cfg.size}% e intensidad ${WM.cfg.opacity}% para todas las fotos`, 2600);
+});
 
 // ---------------------------------------------------------------- exportar
 function modal(html) { document.getElementById('dc-account-close')?.click(); $('modal-card').innerHTML = html; $('modal').hidden = false; }
@@ -1806,7 +1843,7 @@ function openExport() {
       <label><input type="radio" name="which" value="fav" ${fav ? 'checked' : 'disabled'}> ★ Las de redes (${fav})</label>
       <label><input type="radio" name="which" value="sel" ${sel < 1 ? 'disabled' : ''}> Las seleccionadas (${sel})</label>
       <label><input type="radio" name="which" value="ed" ${!ed ? 'disabled' : ''}> Solo las editadas (${ed})</label></div>
-      <label class="check wm-export"><input type="checkbox" id="exp-wm" ${WM.img ? (fav ? 'checked' : '') : 'disabled'}> Agregar mi marca de agua${WM.img ? '' : ' <span class="muted">(primero cargala en "Para redes")</span>'}</label></div>
+      <label class="check wm-export"><input type="checkbox" id="exp-wm" ${WM.img ? (wmExportOn() ? 'checked' : '') : 'disabled'}> Agregar mi marca de agua${WM.img ? '' : ' <span class="muted">(primero cargala en "Para redes")</span>'}</label></div>
     <div class="opt"><label class="lbl">Tamaño</label><div class="radios">
       <label><input type="radio" name="size" value="0" ${fav ? '' : 'checked'}> Original (máxima calidad)</label>
       <label><input type="radio" name="size" value="3600"> 3600 px · para imprimir 20×30</label>
@@ -1852,6 +1889,8 @@ function exportNaming() {
   return { mode: ['same', 'suffix', 'seq'].includes(v.mode) ? v.mode : 'same', base: typeof v.base === 'string' ? v.base : 'FIL_', start: Number.isFinite(v.start) ? v.start : 1 };
 }
 
+// Si la marca se está viendo sobre la foto, al exportar viene tildada.
+function wmExportOn() { return wmUI.show; }
 async function runExport() {
   const which = document.querySelector('input[name=which]:checked').value;
   const size = +document.querySelector('input[name=size]:checked').value;
@@ -1859,7 +1898,7 @@ async function runExport() {
   const nmMode = document.querySelector('input[name=nm]:checked').value;
   let suffix = nmMode === 'suffix' ? '-editada' : '';
   const list = state.photos.filter((p) => which === 'all' || (which === 'sel' ? state.sel.has(p.i) : which === 'fav' ? p.fav : isEdited(p.s)));
-  const withMark = !!WM.img && $('exp-wm')?.checked;
+  const withMark = !!WM.img && !!$('exp-wm')?.checked;
   if (!list.length) return;
   const seqBase = $('seq-base').value, seqStart = Math.max(0, Math.floor(+$('seq-start').value || 0));
   const seq = nmMode === 'seq' ? seqNames(seqBase, seqStart, list.length) : null;
@@ -1916,7 +1955,7 @@ async function runExport() {
         markCanvas.width = ow; markCanvas.height = oh;
         const g = markCanvas.getContext('2d');
         g.drawImage(canvas, 0, 0, ow, oh);
-        drawMark(g, ow, oh, p.wmPos);
+        drawMark(g, ow, oh, p.wm);
         src = markCanvas;
       }
       let blob = await new Promise((res) => src.toBlob(res, 'image/jpeg', quality));
@@ -2171,6 +2210,7 @@ $('btn-zoom-fit').addEventListener('click', () => setZoom(1));
 $('btn-duplicate').addEventListener('click', () => {
   const p = cur(); if (!p) return;
   const copy = { ...p, i: state.photos.length, name: p.name.replace(/(\.[^.]+)$/, '-copia$1'), key: `${p.key}|copy|${Date.now()}`, dup: true, s: structuredClone(p.s), hist: [], thumbBusy: false };
+  if (copy.wm) copy.wm = { ...copy.wm };
   state.photos.push(copy); save(copy, false); saveRedes(copy); state.sel = new Set([copy.i]); state.anchor = copy.i; buildStrip(); selectPhoto(copy.i); saveSession(); toast('Foto duplicada en la sesión');
 });
 $('btn-remove-photo').addEventListener('click', () => {
